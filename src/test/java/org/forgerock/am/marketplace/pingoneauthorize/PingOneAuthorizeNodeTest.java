@@ -35,9 +35,7 @@ import org.forgerock.openam.auth.node.api.InputState;
 import org.forgerock.openam.auth.node.api.OutcomeProvider;
 import org.forgerock.openam.auth.node.api.OutputState;
 import org.forgerock.openam.auth.node.api.TreeContext;
-import org.forgerock.openam.core.realms.Realm;
 import org.forgerock.openam.integration.pingone.api.PingOneWorkerService;
-import org.forgerock.openam.integration.pingone.api.PingOneWorkerException;
 import org.forgerock.openam.test.extensions.LoggerExtension;
 import org.forgerock.util.i18n.PreferredLocales;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,13 +60,7 @@ public class PingOneAuthorizeNodeTest {
     PingOneAuthorizeNode.Config config;
 
     @Mock
-    PingOneWorkerService pingOneWorkerService;
-
-    @Mock
     PingOneWorkerService.Worker worker;
-
-    @Mock
-    Realm realm;
 
     @Mock
     PingOnAuthorizeService client;
@@ -80,10 +72,9 @@ public class PingOneAuthorizeNodeTest {
 
     @BeforeEach
     public void setup() throws Exception {
-        given(pingOneWorkerService.getWorker(any(), anyString())).willReturn(Optional.of(worker));
-        given(pingOneWorkerService.getAccessTokenId(any(), any())).willReturn("some-access-token");
+        given(config.pingOneWorker()).willReturn(worker);
 
-        node = new PingOneAuthorizeNode(config, realm, pingOneWorkerService, client);
+        node = new PingOneAuthorizeNode(config, client);
     }
 
     @ParameterizedTest
@@ -116,7 +107,7 @@ public class PingOneAuthorizeNodeTest {
                     field("decision", decision)));
         }
 
-        when(client.p1AZEvaluateDecisionRequest(any(), any(), anyString(), json(any()))).thenReturn(response);
+        when(client.p1AZEvaluateDecisionRequest(any(), anyString(), json(any()))).thenReturn(response);
 
         // When
         Action result = node.process(getContext(sharedState, json(object()), emptyList()));
@@ -147,7 +138,7 @@ public class PingOneAuthorizeNodeTest {
                                 field("code", "REVIEW")
                         )))));
 
-        when(client.p1AZEvaluateDecisionRequest(any(), any(), anyString(), json(any()))).thenReturn(response);
+        when(client.p1AZEvaluateDecisionRequest(any(), anyString(), json(any()))).thenReturn(response);
 
         // When
         Action result = node.process(getContext(sharedState, json(object()), emptyList()));
@@ -178,7 +169,7 @@ public class PingOneAuthorizeNodeTest {
                                 field("code", "REVIEW")
                         )))));
 
-        when(client.p1AZEvaluateDecisionRequest(any(), any(), anyString(), json(any()))).thenReturn(response);
+        when(client.p1AZEvaluateDecisionRequest(any(), anyString(), json(any()))).thenReturn(response);
 
         // When
         Action result = node.process(getContext(sharedState, json(object()), emptyList()));
@@ -190,8 +181,11 @@ public class PingOneAuthorizeNodeTest {
     @Test
     public void testPingOneCommunicationFailed() throws Exception {
         // Given
-        given(pingOneWorkerService.getAccessTokenId(any(), any())).willReturn(null);
-        given(pingOneWorkerService.getAccessTokenId(realm, worker)).willThrow(new PingOneWorkerException(""));
+        given(config.decisionEndpointID()).willReturn("some-endpoint-id");
+        given(config.attributeList()).willReturn(Collections.singletonList(PINGONE_AUTHORIZE_ATTRIBUTE));
+        given(client.p1AZEvaluateDecisionRequest(any(), anyString(), json(any())))
+                .willThrow(new PingOneAuthorizeServiceException("Failed to retrieve PingOne Worker access token"));
+
         JsonValue sharedState = json(object(
                 field(USERNAME, USER),
                 field(REALM, "/realm"),

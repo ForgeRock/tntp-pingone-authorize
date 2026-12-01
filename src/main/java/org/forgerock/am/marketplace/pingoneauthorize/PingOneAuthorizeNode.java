@@ -12,9 +12,8 @@ import java.util.Date;
 import java.util.List;
 import java.util.ResourceBundle;
 
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.forgerock.json.JsonValue;
 import org.forgerock.openam.annotations.sm.Attribute;
@@ -29,7 +28,6 @@ import org.forgerock.openam.auth.node.api.TreeContext;
 import org.forgerock.openam.integration.pingone.api.PingOneWorker;
 import org.forgerock.openam.integration.pingone.api.PingOneWorkerService;
 import org.forgerock.util.i18n.PreferredLocales;
-import org.forgerock.openam.core.realms.Realm;
 
 import com.google.inject.assistedinject.Assisted;
 import org.slf4j.Logger;
@@ -44,8 +42,6 @@ import static org.forgerock.am.marketplace.pingoneauthorize.PingOneAuthorizeNode
                configClass = PingOneAuthorizeNode.Config.class,
                tags = {"marketplace", "trustnetwork"})
 public class PingOneAuthorizeNode extends SingleOutcomeNode {
-
-    private final Realm realm;
 
     private static final Logger logger = LoggerFactory.getLogger(PingOneAuthorizeNode.class);
     private static final String LOGGER_PREFIX = "[PingOneAuthorizeNode]" + PingOneAuthorizePlugin.LOG_APPENDER;
@@ -63,7 +59,6 @@ public class PingOneAuthorizeNode extends SingleOutcomeNode {
     private static final String INDETERMINATE = "INDETERMINATE";
 
     private final Config config;
-    private final PingOneWorkerService pingOneWorkerService;
     private final PingOnAuthorizeService client;
 
     /**
@@ -118,17 +113,12 @@ public class PingOneAuthorizeNode extends SingleOutcomeNode {
      * The PingOne Authorize node constructor.
      *
      * @param config               the node configuration.
-     * @param realm                the realm.
-     * @param pingOneWorkerService the {@link PingOneWorkerService} instance.
      * @param client               the {@link PingOnAuthorizeService} instance.
      */
     @Inject
-    public PingOneAuthorizeNode(@Assisted Config config, @Assisted Realm realm,
-                                PingOneWorkerService pingOneWorkerService, PingOnAuthorizeService client) {
+    public PingOneAuthorizeNode(@Assisted Config config, PingOnAuthorizeService client) {
         this.config = config;
-        this.realm = realm;
         this.client = client;
-        this.pingOneWorkerService = pingOneWorkerService;
     }
 
     @Override
@@ -144,19 +134,9 @@ public class PingOneAuthorizeNode extends SingleOutcomeNode {
         }
 
         try {
-            // Get PingOne Access Token
-            PingOneWorkerService.Worker worker = config.pingOneWorker();
-            String accessToken = pingOneWorkerService.getAccessTokenId(realm, worker);
-
-            if (StringUtils.isBlank(accessToken)) {
-                logger.error("Unable to get access token for PingOne Worker.");
-                return Action.goTo(CLIENT_ERROR_OUTCOME_ID).build();
-            }
-
             // Create and send API call
             JsonValue response = client.p1AZEvaluateDecisionRequest(
-                    accessToken,
-                    worker,
+                    config.pingOneWorker(),
                     config.decisionEndpointID(),
                     parameters);
 
