@@ -15,7 +15,7 @@
     <artifactId>TNTPPingOneAuthorize</artifactId>
 
     <groupId>org.forgerock.am.marketplace</groupId>
-    <version>1.0.2</version>
+    <version>1.0.3</version>
     <name>PingOneAuthorize</name>
     <description>PingOne Authorize Integration</description>
 
@@ -84,12 +84,6 @@
         <dependency>
             <groupId>org.forgerock.am</groupId>
             <artifactId>pingone-api</artifactId>
-            <version>LATEST</version>
-            <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.forgerock.am</groupId>
-            <artifactId>pingone-service</artifactId>
             <version>LATEST</version>
             <scope>provided</scope>
         </dependency>

@@ -11,6 +11,7 @@ import static org.forgerock.json.JsonValue.json;
 import static org.forgerock.json.JsonValue.object;
 
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.net.URI;
 
 import jakarta.inject.Inject;
@@ -25,7 +26,6 @@ import org.forgerock.http.protocol.Request;
 import org.forgerock.http.protocol.Status;
 import org.forgerock.http.Handler;
 import org.forgerock.json.JsonValue;
-import org.forgerock.openam.integration.pingone.PingOneAccessTokenProvider;
 import org.forgerock.openam.integration.pingone.api.PingOneWorkerException;
 import org.forgerock.openam.integration.pingone.api.PingOneWorkerService;
 import org.forgerock.services.context.RootContext;
@@ -40,16 +40,16 @@ public class PingOnAuthorizeService {
     private static final String DECISION_ENDPOINTS_PATH = "/decisionEndpoints/";
 
     private final Handler handler;
-    private final PingOneAccessTokenProvider accessTokenProvider;
+    private final PingOneWorkerService pingOneWorkerService;
 
     /**
      * Creates a new instance that will close the underlying HTTP client upon shutdown.
      */
     @Inject
     public PingOnAuthorizeService(@Named("CloseableHttpClientHandler") org.forgerock.http.Handler handler,
-            PingOneAccessTokenProvider accessTokenProvider) {
+            PingOneWorkerService pingOneWorkerService) {
         this.handler = handler;
-        this.accessTokenProvider = accessTokenProvider;
+        this.pingOneWorkerService = pingOneWorkerService;
     }
 
     /**
@@ -109,9 +109,24 @@ public class PingOnAuthorizeService {
     private void addAuthorizationHeader(Request request, PingOneWorkerService.Worker worker)
             throws MalformedHeaderException, PingOneWorkerException {
         AuthorizationHeader header = new AuthorizationHeader();
-        String accessToken = accessTokenProvider.getAccessTokenId(worker);
+        String accessToken = getAccessTokenId(worker);
         BearerToken bearerToken = new BearerToken(accessToken);
         header.setRawValue(BearerToken.NAME + " " + bearerToken.getToken());
         request.addHeaders(header);
+    }
+
+    private String getAccessTokenId(PingOneWorkerService.Worker worker) throws PingOneWorkerException {
+        try {
+            return (String) pingOneWorkerService.getClass()
+                    .getMethod("getAccessTokenId", PingOneWorkerService.Worker.class)
+                    .invoke(pingOneWorkerService, worker);
+        } catch (InvocationTargetException e) {
+            if (e.getCause() instanceof PingOneWorkerException pingOneWorkerException) {
+                throw pingOneWorkerException;
+            }
+            throw new PingOneWorkerException("Failed to retrieve PingOne Worker access token", e.getCause());
+        } catch (ReflectiveOperationException e) {
+            throw new PingOneWorkerException("PingOne Worker access token provider is unavailable", e);
+        }
     }
 }
